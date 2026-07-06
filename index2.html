@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Random Drawing Simulator 20 June 2026 V1.0</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for better aesthetics */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .container {
+            max-width: 1000px;
+        }
+        textarea {
+            min-height: 250px;
+        }
+        /* Custom scrollbar for output area */
+        .output-container::-webkit-scrollbar {
+            height: 8px;
+        }
+        .output-container::-webkit-scrollbar-thumb {
+            background: #a1a1aa;
+            border-radius: 10px;
+        }
+        .output-container::-webkit-scrollbar-track {
+            background: #e5e7eb;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container mx-auto p-4 md:p-8">
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">Random Drawing Simulator 20 June 2026 V1.0 (Simple Winner)</h1>
+        <p class="text-gray-600 mb-6">Enter participants (Name and Place) below, separated by a tab or **at least one space** on each new line. The simulation **stops immediately** when the first person reaches 5 draws.</p>
+
+        <!-- Input Area and Controls -->
+        <div class="bg-white p-6 rounded-xl shadow-lg mb-8">
+            <label for="inputData" class="block text-lg font-medium text-gray-700 mb-3">
+                Input Data (Name and Place per line)
+            </label>
+            <textarea id="inputData" class="w-full p-4 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150" placeholder="Example format:
+John Doe	New York
+Jane Smith	London
+Alex Lee	Paris"></textarea>
+
+<div class="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
+    <h3 class="text-sm font-semibold text-gray-700 mb-2">Winning Conditions (Select One)</h3>
+    <div class="flex gap-4">
+        <label class="flex items-center">
+            <input type="checkbox" id="royalMode" class="mr-2" onclick="exclusiveMode('royal')">
+            Royal Flush (5 Consecutive)
+        </label>
+        <label class="flex items-center">
+            <input type="checkbox" id="luckyMode" class="mr-2" onclick="exclusiveMode('lucky')">
+            Lucky Draw (Limit: 
+    <input type="number" id="luckyLimitInput" value="100" min="5" max="100" 
+           class="w-16 ml-1 p-1 border rounded text-center">)
+        </label>
+    </div>
+    <p id="entryCountDisplay" class="mt-2 text-sm text-blue-600 font-bold"></p>
+</div>
+            
+            <!-- NEW: Tier Selection Input (Still used for coloring the winner) -->
+            <div class="flex items-center justify-between mt-4">
+                <label for="numTiersInput" class="text-sm font-medium text-gray-700">Number of Ranked Tiers (3 to 10):</label>
+                <input type="number" id="numTiersInput" value="3" min="3" max="10" 
+                       class="w-20 p-2 border border-gray-300 rounded-lg text-center focus:ring-blue-500 focus:border-blue-500">
+            </div>
+
+            <button id="runSimulationBtn" class="mt-4 w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition duration-200 ease-in-out shadow-md disabled:opacity-50" onclick="runSimulation()">
+                Start Drawing Simulation
+            </button>
+        </div>
+
+        <!-- Simulation Results Area -->
+        <div class="bg-white p-6 rounded-xl shadow-lg">
+            <h2 id="winnerHeader" class="text-2xl font-semibold text-gray-800 mb-4">Results</h2>
+            
+            <!-- Message Box -->
+            <div id="messageBox" class="hidden p-4 rounded-lg text-center font-semibold mb-4 transition duration-300" role="alert"></div>
+
+<div id="royalRoundDisplay" class="text-lg font-bold text-red-600 mb-2"></div>
+<div id="luckyRoundDisplay" class="text-lg font-bold text-red-600 mb-2"></div>
+            <!-- Table Container (Shows final counts and sequence numbers per participant) -->
+            <h3 class="text-xl font-medium text-gray-700 mb-2">Participant Final Scores and Draw Numbers (Win Count = 5)</h3>
+            <div id="resultsContainer" class="output-container overflow-x-auto relative shadow-md sm:rounded-lg">
+                <table id="resultsTable" class="w-full text-sm text-left text-gray-500">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-50 sticky top-0">
+                        <tr id="tableHeaderRow">
+                            <th scope="col" class="px-6 py-3">Name</th>
+                            <th scope="col" class="px-6 py-3">Place</th>
+                            <th scope="col" id="totalCountHeader" class="px-6 py-3 text-center">Total Count</th>
+                            <!-- Sequence columns will be added dynamically by JS -->
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <!-- Table rows generated by JS -->
+                    </tbody>
+                </table>
+            </div>
+            <p id="totalDrawsText" class="mt-4 text-sm text-gray-600"></p>
+
+            <!-- Chronological Draw History List -->
+            <h3 class="text-xl font-medium text-gray-700 mb-2 mt-6 border-t pt-4">Chronological Draw History (Sequence Order)</h3>
+            <div id="drawHistoryContainer" class="bg-gray-50 p-4 rounded-lg max-h-96 overflow-y-auto border border-gray-200">
+                <p id="historyPlaceholder" class="text-gray-400">Run the simulation to see the history of draws.</p>
+                <!-- List will be generated here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Winner Announcement -->
+    <div id="winnerModal" class="fixed inset-0 bg-gray-900 bg-opacity-75 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white p-8 rounded-xl shadow-2xl max-w-sm w-full text-center transform transition-all scale-100 ease-out">
+            <h3 class="text-3xl font-extrabold text-green-600 mb-4">🎉 WE HAVE A WINNER! 🎉</h3>
+            <p class="text-lg text-gray-700 mb-2">The simulation stopped immediately upon finding the winner.</p>
+            <p id="modalWinnerName" class="text-4xl font-black text-blue-600 mb-4"></p>
+            <p id="modalWinnerSequence" class="text-md text-gray-500 mb-6"></p>
+            <button onclick="document.getElementById('winnerModal').classList.add('hidden'); document.getElementById('winnerModal').classList.remove('flex');" class="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition duration-150">
+                Close and View Results
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Global constants and initial data structure
+        const WIN_COUNT = 5; // This is the fixed number of draws required to win the simulation
+        const inputDataEl = document.getElementById('inputData');
+        const numTiersInput = document.getElementById('numTiersInput');
+        const resultsContainerEl = document.getElementById('resultsContainer');
+        const tableBodyEl = document.getElementById('tableBody');
+        const messageBoxEl = document.getElementById('messageBox');
+        const runSimulationBtn = document.getElementById('runSimulationBtn');
+        const totalDrawsTextEl = document.getElementById('totalDrawsText');
+        // Note: Using the ID tableHeaderRow now for consistency and clean regeneration
+        const resultsTableHeadRow = document.getElementById('tableHeaderRow');
+        const drawHistoryContainerEl = document.getElementById('drawHistoryContainer');
+let royalFlushRound = 0; // Add this line
+let luckyRound = 0;
+
+
+
+        // TIER_COLORS maps the rank (1, 2, 3) to corresponding Tailwind CSS classes
+        const TIER_COLORS = {
+            1: 'bg-yellow-200 border-yellow-500 text-yellow-900 shadow-xl', // Gold (Winner)
+            2: 'bg-gray-300 border-gray-500 text-gray-800 shadow-lg',      // Silver (Runner-up)
+            3: 'bg-orange-200 border-orange-500 text-orange-900 shadow-md', // Bronze (Second Runner-up)
+            // Tiers 4-10 get a subtle blue background for honorable mention
+            default: 'bg-blue-50 border-blue-200 text-blue-800' 
+        };
+
+	function exclusiveMode(mode) {
+    		const royal = document.getElementById('royalMode');
+    		const lucky = document.getElementById('luckyMode');
+    		if (mode === 'royal' && royal.checked) lucky.checked = false;
+    		if (mode === 'lucky' && lucky.checked) royal.checked = false;
+	}
+
+	inputDataEl.addEventListener('input', () => {
+    		const lines = inputDataEl.value.trim().split('\n').filter(line => line.trim() !== '');
+    		document.getElementById('entryCountDisplay').textContent = `Total entries detected: ${lines.length}`;
+	});	
+
+        
+        /**
+         * Parses the multiline text input into an array of participant objects.
+         * @returns {Array<Object>} Array of participant objects.
+         */
+        function parseInput() {
+            const lines = inputDataEl.value.trim().split('\n');
+            const participants = [];
+            
+            for (const line of lines) {
+                if (line.trim() === '') continue;
+
+                // Split by one or more tabs or spaces as separator.
+                const parts = line.trim().split(/[\t\s]+/); 
+                
+                if (parts.length >= 2) {
+                    const name = parts[0].trim();
+                    // Rejoin the remaining parts with a space to form the full place name
+                    const place = parts.slice(1).join(' ').trim(); 
+                    
+                    if (name && place) {
+                        participants.push({
+                            id: crypto.randomUUID(), // Unique ID for table keys
+                            name: name,
+                            place: place,
+                            count: 0,
+                            sequences: [] // Stores the draw numbers (1, 5, 8, etc.)
+                        });
+                    }
+                }
+            }
+            return participants;
+        }
+
+        /**
+         * Runs the main random drawing simulation loop.
+         */
+        function runSimulation() {
+royalFlushRound = 0; // Reset counter
+    document.getElementById('royalRoundDisplay').textContent = "Royal Flush Round: 0";
+luckyRound = 0;
+document.getElementById('luckyRoundDisplay').textContent = "";
+            runSimulationBtn.disabled = true;
+            runSimulationBtn.textContent = 'Running Simulation...';
+            hideMessage();
+            
+            const participants = parseInput();
+
+            if (participants.length === 0) {
+                showMessage('Please enter valid data in the format "Name Place" (or "Name  Place") before running the simulation.', 'error');
+                runSimulationBtn.disabled = false;
+                runSimulationBtn.textContent = 'Start Drawing Simulation';
+                return;
+            }
+
+            let drawCount = 0;
+            let winner = null;
+            const drawHistory = []; // Array to store the full chronological draw sequence
+
+            // Main loop: continue until a winner is found (stops immediately)
+            // REPLACE your current while (!winner) loop with this:
+let isRoyal = document.getElementById('royalMode').checked;
+
+while (!winner) {
+    drawCount++;
+    const randomIndex = Math.floor(Math.random() * participants.length);
+    const p = participants[randomIndex];
+
+// --- LUCKY DRAW LOGIC BLOCK ---
+let isLucky = document.getElementById('luckyMode').checked;
+let luckyLimit = parseInt(document.getElementById('luckyLimitInput').value);
+
+if (isLucky && drawCount >= luckyLimit) {
+    const hasWinner = participants.some(p => p.count >= 5);
+    if (hasWinner) {
+        winner = participants.reduce((prev, current) => (prev.count > current.count) ? prev : current);
+    } else {
+        // Reset simulation
+        participants.forEach(part => { part.count = 0; part.sequences = []; });
+        drawHistory.length = 0;
+        drawCount = 0;
+        luckyRound++;
+        document.getElementById('luckyRoundDisplay').textContent = `Lucky Mode Round: ${luckyRound}`;
+        continue; // Restart loop
+    }
+}
+
+
+    if (isRoyal) {
+        // ROYAL FLUSH LOGIC:
+        // Reset check: If anyone else gets a draw, or if current streak breaks
+        const lastDraw = drawHistory[drawHistory.length - 1];
+        if (lastDraw && lastDraw.name !== p.name) {
+            // Streak broken: Reset everything and start over
+            participants.forEach(part => { part.count = 0; part.sequences = []; });
+            drawHistory.length = 0;
+            drawCount = 0;
+// INCREMENT THE COUNTER HERE
+    royalFlushRound++; 
+    
+    // Update the UI immediately so you can see it incrementing
+    const roundDisplay = document.getElementById('royalRoundDisplay');
+    if (roundDisplay) {
+        roundDisplay.textContent = `Royal Flush Round: ${royalFlushRound}`;
+    }
+            continue; 
+        }
+    }
+
+    // Standard Tracking
+    p.count++;
+    p.sequences.push(drawCount);
+    drawHistory.push({ name: p.name, place: p.place, drawNumber: drawCount });
+
+    // Win Condition
+    if (isRoyal && p.count === 5) {
+        winner = p; // Loop exits because winner is now set
+    } else if (!isRoyal && p.count >= WIN_COUNT) {
+        winner = p;
+    }
+}
+            
+            displayResults(participants, drawCount, winner, drawHistory);
+            runSimulationBtn.disabled = false;
+            runSimulationBtn.textContent = 'Start Drawing Simulation';
+
+            if (winner) {
+                showWinnerModal(winner, drawCount);
+            }
+        }
+        
+        /**
+         * Renders the simulation results into the HTML table and history list.
+         * @param {Array<Object>} participants - The final state of participants.
+         * @param {number} totalDraws - The total number of draws made.
+         * @param {Object | null} winner - The winning participant, if any.
+         * @param {Array<Object>} drawHistory - The chronological list of all draws.
+         */
+        function displayResults(participants, totalDraws, winner, drawHistory) {
+            tableBodyEl.innerHTML = '';
+            
+            if (participants.length === 0) {
+                resultsContainerEl.classList.add('hidden');
+                return;
+            }
+            resultsContainerEl.classList.remove('hidden');
+
+            const maxSequences = WIN_COUNT;
+            
+            // --- 1. Update Table Header for sequence columns (FIXED LOGIC) ---
+            // Reset the inner HTML to contain only the static headers
+            resultsTableHeadRow.innerHTML = `
+                <th scope="col" class="px-6 py-3">Name</th>
+                <th scope="col" class="px-6 py-3">Place</th>
+                <th scope="col" id="totalCountHeader" class="px-6 py-3 text-center">Total Count</th>
+            `;
+            // Now dynamically add the required sequence headers (Draw #1 to Draw #5)
+            for (let i = 1; i <= maxSequences; i++) {
+                const th = document.createElement('th');
+                th.scope = 'col';
+                th.className = 'px-6 py-3 text-center';
+                th.textContent = `Draw #${i}`;
+                resultsTableHeadRow.appendChild(th);
+            }
+
+            // --- 2. Rank and Sort Participants ---
+            // In V1.0, only the winner can reliably hit WIN_COUNT, but we sort to show them first
+            participants.sort((a, b) => {
+                // Primary sort: Total Count (Descending)
+                if (b.count !== a.count) {
+                    return b.count - a.count;
+                }
+                // Secondary sort: Earliest appearance in general
+                const aSeq = a.sequences.length > 0 ? a.sequences[0] : Infinity;
+                const bSeq = b.sequences.length > 0 ? b.sequences[0] : Infinity;
+                return aSeq - bSeq;
+            });
+
+
+            // --- 3. Populate Table Body (Participant Scores) ---
+            participants.forEach((p, index) => {
+                const row = document.createElement('tr');
+                let rowClasses = 'bg-white border-b hover:bg-gray-50';
+                
+                if (winner && p.id === winner.id) {
+                    // Only highlight the actual winner (Gold color for 1st place)
+                    const colorClass = TIER_COLORS[1];
+                    rowClasses = `${colorClass} font-bold shadow-inner scale-[1.01] transition-all`;
+                }
+                row.className = rowClasses;
+
+                // Name Cell
+                const nameCell = document.createElement('td');
+                nameCell.className = `px-6 py-4 font-medium whitespace-nowrap ${winner && p.id === winner.id ? 'text-lg text-gray-900' : 'text-gray-900'}`;
+                nameCell.textContent = p.name;
+                row.appendChild(nameCell);
+
+                // Place Cell
+                const placeCell = document.createElement('td');
+                placeCell.className = 'px-6 py-4';
+                placeCell.textContent = p.place;
+                row.appendChild(placeCell);
+
+                // Total Count Cell
+                const countCell = document.createElement('td');
+                countCell.className = 'px-6 py-4 text-center font-bold';
+                countCell.textContent = p.count;
+                row.appendChild(countCell);
+
+                // Sequence Cells (Dynamic Columns)
+                for (let i = 0; i < maxSequences; i++) {
+                    const seqCell = document.createElement('td');
+                    const seqNumber = p.sequences[i];
+
+                    seqCell.className = 'px-6 py-4 text-center';
+                    
+                    if (seqNumber !== undefined) {
+                        seqCell.textContent = seqNumber;
+                        // Highlight the final winning number for the Winner
+                        if (winner && p.id === winner.id && i === WIN_COUNT - 1) {
+                            seqCell.className += ' bg-red-500 text-white font-extrabold rounded-full';
+                        }
+                    } else {
+                        seqCell.innerHTML = '—';
+                        seqCell.className += ' text-gray-300';
+                    }
+                    row.appendChild(seqCell);
+                }
+
+                tableBodyEl.appendChild(row);
+            });
+
+            // Update Total Draws Text
+            totalDrawsTextEl.textContent = `Total draws performed in this simulation: ${totalDraws}.`;
+
+
+            // --- 4. Populate Chronological Draw History ---
+            drawHistoryContainerEl.innerHTML = '';
+            
+            const ol = document.createElement('ol');
+            ol.className = 'list-decimal list-inside space-y-1 text-sm';
+            
+            drawHistory.forEach(draw => {
+                const li = document.createElement('li');
+                li.className = 'text-gray-700';
+                
+                let drawText = `Draw ${draw.drawNumber}: ${draw.name} (${draw.place})`;
+
+                if (winner && draw.name === winner.name && draw.drawNumber === winner.sequences[WIN_COUNT - 1]) {
+                    // Highlight the specific draw that caused the WINNER to meet the WIN_COUNT
+                    li.innerHTML = `<strong class="text-red-600">${drawText} - WINNER!</strong>`;
+                } else {
+                    li.innerHTML = drawText;
+                }
+                ol.appendChild(li);
+            });
+
+            if (drawHistory.length === 0) {
+                 drawHistoryContainerEl.innerHTML = '<p id="historyPlaceholder" class="text-gray-400">Run the simulation to see the history of draws.</p>';
+            } else {
+                 drawHistoryContainerEl.appendChild(ol);
+            }
+        }
+        
+        /**
+         * Displays a custom modal to announce the winner.
+         * @param {Object} winner - The winning participant.
+         * @param {number} totalDraws - The total number of draws made.
+         */
+        function showWinnerModal(winner, totalDraws) {
+            const modal = document.getElementById('winnerModal');
+            const winnerNameEl = document.getElementById('modalWinnerName');
+            const winnerSequenceEl = document.getElementById('modalWinnerSequence');
+
+            winnerNameEl.textContent = `${winner.name} (${winner.place})`;
+            winnerSequenceEl.innerHTML = `Reached **${WIN_COUNT}** draws at sequence number ${winner.sequences[WIN_COUNT - 1]}, stopping the simulation.`;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        /**
+         * Displays a message in the dedicated message box.
+         * @param {string} text - The message content.
+         * @param {('success'|'error')} type - The type of message.
+         */
+        function showMessage(text, type) {
+            messageBoxEl.textContent = text;
+            messageBoxEl.classList.remove('hidden', 'bg-red-100', 'text-red-800', 'bg-green-100', 'text-green-800');
+
+            if (type === 'error') {
+                messageBoxEl.classList.add('bg-red-100', 'text-red-800');
+            } else {
+                messageBoxEl.classList.add('bg-green-100', 'text-green-800');
+            }
+        }
+
+        /**
+         * Hides the message box.
+         */
+        function hideMessage() {
+            messageBoxEl.classList.add('hidden');
+        }
+
+        // Initialize the UI state on load
+        document.addEventListener('DOMContentLoaded', () => {
+            // Set up initial empty state, which also generates the correct header structure
+            displayResults([], 0, null, []);
+        });
+
+    </script>
+</body>
+</html>
